@@ -1,0 +1,12 @@
+{
+  "name": "JOO HORROR FACTORY",
+  "short_name": "JOO HORROR",
+  "description": "Free AI-assisted horror video production studio",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#09090d",
+  "theme_color": "#09090d",
+  "lang": "id",
+  "icons": []
+}
