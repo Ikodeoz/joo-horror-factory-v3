@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#09090d">
+<meta name="description" content="Studio produksi video horor berbantuan AI. Gratis, terarah, dan dibuat untuk workflow ChatGPT.">
+<link rel="manifest" href="./manifest.webmanifest">
+<title>JOO HORROR FACTORY</title>
+<style>
+:root{color-scheme:dark;--bg:#09090d;--panel:#12121a;--panel2:#191923;--line:#292936;--text:#f4f1f7;--muted:#a09baa;--accent:#b69aff;--accent2:#7b5ce1;--good:#76d6a3;--radius:18px}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 80% -10%,#2a183c 0,transparent 38%),var(--bg);color:var(--text);font:15px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}button,input,textarea,select{font:inherit}button{cursor:pointer}.shell{max-width:1050px;margin:auto;padding:22px 16px 80px}.top{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:28px}.brand{display:flex;align-items:center;gap:12px}.mark{width:42px;height:42px;border-radius:14px;background:linear-gradient(145deg,#c4a7ff,#6041b5);display:grid;place-items:center;font-size:22px;box-shadow:0 8px 30px #8b65d955}.eyebrow{font-size:11px;letter-spacing:.18em;color:var(--accent);font-weight:800}.brand h1{font-size:17px;line-height:1.2;margin:2px 0}.status{font-size:11px;color:var(--good);border:1px solid #315b48;padding:5px 9px;border-radius:99px}.hero{padding:26px 22px;border:1px solid #47365f;border-radius:24px;background:linear-gradient(120deg,#21172e,#11111a 68%);margin-bottom:20px}.hero h2{font-size:clamp(25px,6vw,38px);line-height:1.12;margin:8px 0 10px;letter-spacing:-.04em}.hero p{color:#c1bacb;max-width:650px;margin:0}.hero .tag{display:inline-block;color:#d6c5ff;font-size:11px;letter-spacing:.12em;font-weight:800}.layout{display:grid;grid-template-columns:1fr 1fr;gap:16px}.card{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:18px;margin-bottom:16px;min-width:0}.card h3{margin:0 0 14px;font-size:16px}.sub{color:var(--muted);font-size:13px;margin:-8px 0 16px}.field{display:grid;gap:6px;margin:12px 0}.field label{font-size:12px;color:#c5bfce;font-weight:650}.field input,.field textarea,.field select{width:100%;background:#0c0c12;border:1px solid #343341;border-radius:11px;padding:11px 12px;color:var(--text);outline:none}.field input:focus,.field textarea:focus,.field select:focus{border-color:var(--accent)}textarea{resize:vertical;min-height:84px}.two{display:grid;grid-template-columns:1fr 1fr;gap:10px}.btn{border:1px solid #4c3c68;background:#241a35;color:#eee7ff;padding:11px 15px;border-radius:12px;font-weight:750}.btn.primary{background:linear-gradient(135deg,#9b7af0,#6749c4);border:0;color:white}.btn.ghost{background:#171720;border-color:#353442;color:#d8d3df}.btn:active{transform:translateY(1px)}.actions{display:flex;flex-wrap:wrap;gap:8px}.steps{display:flex;gap:7px;flex-wrap:wrap;margin-bottom:14px}.step{font-size:11px;padding:6px 9px;border:1px solid var(--line);border-radius:99px;color:var(--muted)}.step.active{color:#e5d9ff;border-color:#7659b5;background:#2b2040}.output{white-space:pre-wrap;background:#0b0b11;border:1px solid #33313e;border-radius:12px;padding:14px;min-height:190px;color:#e9e3f0;font-size:13px;overflow-wrap:anywhere}.empty{color:var(--muted);font-style:italic}.tabs{display:flex;gap:6px;overflow:auto;padding-bottom:8px}.tab{white-space:nowrap;border:1px solid var(--line);background:#171720;color:#bdb7c7;padding:8px 11px;border-radius:10px;font-size:12px}.tab.active{background:#302344;border-color:#7659b5;color:#fff}.note{font-size:12px;color:var(--muted)}.saved{color:var(--good);font-size:12px}.footer{text-align:center;color:#777180;font-size:11px;padding:20px}.toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:#282238;border:1px solid #69558b;color:white;padding:10px 15px;border-radius:99px;display:none;z-index:5}.toast.show{display:block}@media(max-width:720px){.layout{grid-template-columns:1fr}.shell{padding:16px 13px 70px}.hero{padding:22px 18px}.card{padding:16px}.top{margin-bottom:20px}}@media(max-width:390px){.two{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div class="shell">
+<header class="top"><div class="brand"><div class="mark">☾</div><div><div class="eyebrow">AI HORROR PRODUCTION</div><h1>JOO HORROR FACTORY</h1></div></div><span class="status">● LOCAL STUDIO</span></header>
+<section class="hero"><span class="tag">BETA · FREE WORKFLOW</span><h2>Turn your fear<br>into a film.</h2><p>Studio produksi video horor berbantuan AI. Susun ide, pecah menjadi adegan, lalu gunakan ChatGPT untuk membuat materi produksi—tanpa API berbayar.</p></section>
+<div class="steps"><span class="step active">01 · IDEA</span><span class="step">02 · STORY</span><span class="step">03 · VISUAL</span><span class="step">04 · PRODUCTION</span></div>
+<div class="layout">
+<section class="card">
+<h3>01 / Project setup</h3><p class="sub">Isi fondasi cerita horormu.</p>
+<div class="field"><label for="title">Judul project</label><input id="title" placeholder="Contoh: Jangan Menoleh"></div>
+<div class="field"><label for="idea">Premis / ide cerita</label><textarea id="idea" placeholder="Ceritakan ide horormu dalam 2–5 kalimat..."></textarea></div>
+<div class="two"><div class="field"><label for="duration">Durasi target</label><select id="duration"><option>1 menit</option><option selected>3 menit</option><option>5 menit</option><option>10 menit</option></select></div><div class="field"><label for="format">Format video</label><select id="format"><option selected>Short film</option><option>Found footage</option><option>Analog horror</option><option>Vertical horror</option></select></div></div>
+<div class="two"><div class="field"><label for="style">Gaya visual</label><select id="style"><option selected>Stylized dark</option><option>Cinematic realistic</option><option>Analog VHS</option><option>3D stylized</option></select></div><div class="field"><label for="language">Bahasa narasi</label><select id="language"><option selected>Bahasa Indonesia</option><option>English</option><option>Tanpa narasi</option></select></div></div>
+<div class="field"><label for="setting">Lokasi / latar</label><input id="setting" placeholder="Contoh: rumah tua di pinggir hutan"></div>
+<div class="field"><label for="fear">Jenis ketakutan (opsional)</label><input id="fear" placeholder="Contoh: psychological, supernatural, isolation"></div>
+<div class="actions"><button class="btn primary" id="save">Simpan project</button><button class="btn ghost" id="reset">Reset</button></div><p class="saved" id="saveState" aria-live="polite">Project tersimpan lokal di perangkat ini.</p>
+</section>
+<section class="card">
+<h3>02 / Prompt workshop</h3><p class="sub">Pilih materi yang ingin dibuat oleh ChatGPT.</p>
+<div class="tabs" id="tabs"><button class="tab active" data-kind="story">Story & script</button><button class="tab" data-kind="shot">Shot list</button><button class="tab" data-kind="image">Image prompts</button><button class="tab" data-kind="video">Video prompts</button><button class="tab" data-kind="audio">Sound design</button></div>
+<div class="field"><label>Prompt siap kirim ke ChatGPT</label><div class="output" id="prompt"><span class="empty">Isi judul dan premis, lalu tekan “Buat prompt”.</span></div></div>
+<div class="actions"><button class="btn primary" id="generate">Buat prompt</button><button class="btn ghost" id="copy">Salin prompt</button></div>
+<p class="note">Workflow gratis: salin prompt → buka ChatGPT → minta hasil → tempel hasilnya ke bagian catatan produksi.</p>
+</section>
+</div>
+<section class="card">
+<h3>03 / Production notes</h3><p class="sub">Tempel hasil dari ChatGPT atau catat keputusan produksi di sini.</p>
+<div class="field"><label for="notes">Naskah, storyboard, hasil prompt, atau catatan</label><textarea id="notes" style="min-height:180px" placeholder="Tempel hasil dari ChatGPT di sini..."></textarea></div>
+<div class="actions"><button class="btn primary" id="saveNotes">Simpan catatan</button><button class="btn ghost" id="export">Export project (.json)</button></div>
+<p class="note">Data project disimpan di browser perangkat ini. Export JSON sebagai cadangan sebelum pindah perangkat atau membersihkan data browser.</p>
+</section>
+<section class="card">
+<h3>04 / Production checklist</h3><p class="sub">Pantau tahapan produksi secara manual.</p>
+<div id="checklist">
+<label class="field"><span><input type="checkbox" data-check="story"> Story dan script selesai</span></label>
+<label class="field"><span><input type="checkbox" data-check="shots"> Shot list selesai</span></label>
+<label class="field"><span><input type="checkbox" data-check="images"> Visual / image dibuat</span></label>
+<label class="field"><span><input type="checkbox" data-check="video"> Video tiap adegan dibuat</span></label>
+<label class="field"><span><input type="checkbox" data-check="audio"> Sound dan editing selesai</span></label>
+</div><p class="note" id="progress">0 dari 5 tahap selesai.</p>
+</section>
+<footer class="footer">JOO HORROR FACTORY · BETA 03 · Built for creators who make fear.</footer>
+</div><div class="toast" id="toast" role="status"></div>
+<script>
+const $=id=>document.getElementById(id), keys=['title','idea','duration','format','style','language','setting','fear','notes'];
+let kind='story', lastPrompt='';
+const labels={story:'Story & script',shot:'Shot list',image:'Image prompts',video:'Video prompts',audio:'Sound design'};
+function data(){const d={};keys.forEach(k=>d[k]=$(k).value);d.checks={};document.querySelectorAll('[data-check]').forEach(x=>d.checks[x.dataset.check]=x.checked);return d}
+function restore(){try{const d=JSON.parse(localStorage.getItem('jhf-project')||'{}');keys.forEach(k=>{if(d[k]!==undefined)$(k).value=d[k]});document.querySelectorAll('[data-check]').forEach(x=>x.checked=!!d.checks?.[x.dataset.check]);}catch(e){}progress()}
+function save(){localStorage.setItem('jhf-project',JSON.stringify(data()));$('saveState').textContent='✓ Project tersimpan di perangkat ini.';progress();toast('Project berhasil disimpan')}
+function promptText(){const d=data();if(!d.title.trim()||!d.idea.trim()){toast('Isi judul dan premis dulu ya.');return ''}const base='PROJECT: '+d.title+'\nPREMIS: '+d.idea+'\nDURASI: '+d.duration+'\nFORMAT: '+d.format+'\nGAYA VISUAL: '+d.style+'\nBAHASA: '+d.language+'\nLATAR: '+(d.setting||'Tentukan yang paling cocok')+'\nJENIS HOROR: '+(d.fear||'Pilih berdasarkan premis');const rules='\n\nARAHAN UMUM:\n- Buat konsep original, konsisten, dan mudah diproduksi kreator solo dengan budget Rp0.\n- Gunakan bahasa yang natural, tidak klise, dan hindari gore eksplisit.\n- Pertahankan konsistensi karakter, kostum, lokasi, waktu, dan atmosfer antaradegan.\n- Beri output terstruktur, praktis, dan siap dipakai untuk produksi.';const tasks={story:'Bertindak sebagai penulis film horor profesional. Kembangkan premis menjadi logline, sinopsis, karakter, struktur cerita, lalu naskah lengkap dengan narasi/dialog dan arahan visual per adegan. Buat ending yang kuat dan memorable.',shot:'Bertindak sebagai sutradara dan sinematografer. Ubah cerita ini menjadi shot list berurutan. Untuk setiap shot tulis nomor adegan, durasi, framing, angle kamera, gerakan kamera, aksi, pencahayaan, atmosfer, dan transisi. Sesuaikan total dengan durasi target.',image:'Bertindak sebagai visual development artist. Buat prompt text-to-image untuk setiap adegan utama. Setiap prompt harus menjelaskan subjek, lokasi, komposisi, pencahayaan, palet warna, lensa, mood, dan detail kontinuitas karakter. Tulis prompt dalam bahasa Inggris, sertakan negative prompt terpisah.',video:'Bertindak sebagai AI video prompt engineer. Buat prompt image-to-video atau text-to-video per shot. Jelaskan gerakan subjek, gerakan kamera, perubahan lingkungan, durasi pendek, atmosfer, dan batasan agar bentuk karakter tidak berubah. Tulis prompt dalam bahasa Inggris.',audio:'Bertindak sebagai sound designer film horor. Buat rancangan soundscape per adegan: ambience, foley, efek suara, musik, jeda hening, intensitas, dan cue timing. Sertakan opsi yang bisa dibuat gratis dengan rekaman sederhana.'};return tasks[kind]+'\n\n'+base+rules}
+function toast(t){$('toast').textContent=t;$('toast').classList.add('show');setTimeout(()=>$('toast').classList.remove('show'),2100)}
+$('tabs').addEventListener('click',e=>{const b=e.target.closest('[data-kind]');if(!b)return;kind=b.dataset.kind;document.querySelectorAll('.tab').forEach(x=>x.classList.toggle('active',x===b));$('prompt').textContent=lastPrompt||'Tekan “Buat prompt” untuk menyusun prompt.'});
+$('generate').onclick=()=>{lastPrompt=promptText();if(lastPrompt)$('prompt').textContent=lastPrompt};
+$('copy').onclick=async()=>{if(!lastPrompt){lastPrompt=promptText();if(lastPrompt)$('prompt').textContent=lastPrompt}if(!lastPrompt)return;try{await navigator.clipboard.writeText(lastPrompt);toast('Prompt berhasil disalin')}catch(e){toast('Pilih dan salin teks prompt secara manual')}};
+$('save').onclick=save;$('saveNotes').onclick=save;
+$('reset').onclick=()=>{if(!confirm('Reset semua isi project di perangkat ini?'))return;keys.forEach(k=>$(k).value='');document.querySelectorAll('[data-check]').forEach(x=>x.checked=false);lastPrompt='';$('prompt').textContent='Isi judul dan premis, lalu tekan “Buat prompt”.';save()};
+$('export').onclick=()=>{const blob=new Blob([JSON.stringify({...data(),exportedAt:new Date().toISOString(),app:'JOO HORROR FACTORY'} ,null,2)],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=(( $('title').value||'joo-horror-project').toLowerCase().replace(/[^a-z0-9]+/g,'-'))+'.json';a.click();URL.revokeObjectURL(a.href);toast('File project diexport')};
+function progress(){const n=[...document.querySelectorAll('[data-check]')].filter(x=>x.checked).length;$('progress').textContent=n+' dari 5 tahap selesai.'}
+document.querySelectorAll('[data-check]').forEach(x=>x.addEventListener('change',save));
+keys.forEach(k=>$(k).addEventListener('input',()=>{$('saveState').textContent='Perubahan belum disimpan.'}));
+restore();
+if('serviceWorker'in navigator&&location.protocol.startsWith('http'))window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}));
+</script>
+</body></html>
