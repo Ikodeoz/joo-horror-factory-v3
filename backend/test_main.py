@@ -241,3 +241,58 @@ def test_llm_provider_requires_all_configuration(monkeypatch):
         return await llm_provider.generate_json("Write a test story")
     with pytest.raises(llm_provider.ProviderNotConfigured):
         anyio.run(run)
+
+
+
+def test_generate_audio_for_each_scene_and_reuse_saved_assets(tmp_path, monkeypatch):
+    monkeypatch.setattr(main, "DATABASE_PATH", tmp_path / "test.sqlite3")
+    monkeypatch.setattr(main, "AUDIO_OUTPUT_DIR", tmp_path / "audio")
+    monkeypatch.setenv("ELEVENLABS_API_KEY", "test-key")
+    monkeypatch.setenv("ELEVENLABS_VOICE_ID", "test-voice")
+    calls = {"count": 0}
+
+    async def fake_speech(text):
+        calls["count"] += 1
+        assert text == "Siapa di sana?"
+        return b"fake-mp3"
+
+    monkeypatch.setattr(main, "generate_speech", fake_speech)
+    with TestClient(main.app) as client:
+        job = client.post("/api/jobs", json={
+            "title": "Rumah yang Selalu Mengetuk",
+            "idea": "Seorang pemuda mendengar ketukan misterius setiap pukul tiga pagi.",
+            "target_duration_seconds": 180,
+        }).json()
+        with main.connect() as db:
+            db.execute(
+                "INSERT INTO story_plans (job_id, story_json, created_at) VALUES (?, ?, ?)",
+                (job["id"], __import__("json").dumps(valid_story()), "2026-12-30T00:00:00+00:00"),
+            )
+        response = client.post(f"/api/jobs/{job['id']}/generate-audio")
+        assert response.status_code == 200
+        result = response.json()
+        assert result["status"] == "audio_ready"
+        assert result["reused"] is False
+        assert len(result["assets"]) == 12
+        assert calls["count"] == 12
+        assert all((tmp_path / "audio" / asset["file_name"]).read_bytes() == b"fake-mp3" for asset in result["assets"])
+        repeated = client.post(f"/api/jobs/{job['id']}/generate-audio")
+        assert repeated.status_code == 200
+        assert repeated.json()["reused"] is True
+        assert calls["count"] == 12
+        assert len(client.get(f"/api/jobs/{job['id']}/audio").json()["assets"]) == 12
+
+
+def test_generate_audio_requires_story_and_provider(tmp_path, monkeypatch):
+    monkeypatch.setattr(main, "DATABASE_PATH", tmp_path / "test.sqlite3")
+    monkeypatch.delenv("ELEVENLABS_API_KEY", raising=False)
+    monkeypatch.delenv("ELEVENLABS_VOICE_ID", raising=False)
+    with TestClient(main.app) as client:
+        job = client.post("/api/jobs", json={
+            "title": "Rumah yang Selalu Mengetuk",
+            "idea": "Seorang pemuda mendengar ketukan misterius setiap pukul tiga pagi.",
+        }).json()
+        assert client.post(f"/api/jobs/{job['id']}/generate-audio").status_code == 503
+        monkeypatch.setenv("ELEVENLABS_API_KEY", "test-key")
+        monkeypatch.setenv("ELEVENLABS_VOICE_ID", "test-voice")
+        assert client.post(f"/api/jobs/{job['id']}/generate-audio").status_code == 409
