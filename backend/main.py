@@ -20,8 +20,10 @@ from pydantic import BaseModel, Field
 from story_engine import build_story_prompt
 from llm_provider import ProviderRequestError, generate_json, provider_configured
 from story_schema import StoryPlan
+from audio_provider import AudioProviderRequestError, audio_provider_configured, generate_speech
 
 DATABASE_PATH = Path(os.getenv("DATABASE_PATH", "./data/joo_factory.sqlite3"))
+AUDIO_OUTPUT_DIR = Path(os.getenv("AUDIO_OUTPUT_DIR", "./data/audio"))
 
 
 @contextmanager
@@ -63,6 +65,7 @@ def initialize_database() -> None:
             "ON production_jobs(created_at DESC)"
         )
         db.execute("""CREATE TABLE IF NOT EXISTS story_plans (job_id TEXT PRIMARY KEY, story_json TEXT NOT NULL, created_at TEXT NOT NULL, FOREIGN KEY(job_id) REFERENCES production_jobs(id))""")
+        db.execute("""CREATE TABLE IF NOT EXISTS audio_assets (id TEXT PRIMARY KEY, job_id TEXT NOT NULL, scene_number INTEGER NOT NULL, file_name TEXT NOT NULL, content_type TEXT NOT NULL, created_at TEXT NOT NULL, UNIQUE(job_id, scene_number), FOREIGN KEY(job_id) REFERENCES production_jobs(id))""")
 
 
 @asynccontextmanager
@@ -248,3 +251,95 @@ def get_generated_story(job_id: str) -> dict:
     if row is None:
         raise HTTPException(status_code=404, detail="Generated story not found")
     return {"job_id": job_id, "created_at": row["created_at"], "story": json.loads(row["story_json"])}
+
+@app.post("/api/jobs/{job_id}/generate-audio")
+async def generate_audio(job_id: str) -> dict:
+    """Generate one narration MP3 for each non-empty screenplay scene."""
+    if not audio_provider_configured():
+        raise HTTPException(status_code=503, detail="ElevenLabs is not configured on the server")
+
+    with connect() as db:
+        job = db.execute("SELECT id, status FROM production_jobs WHERE id = ?", (job_id,)).fetchone()
+        if job is None:
+            raise HTTPException(status_code=404, detail="Production job not found")
+        story_row = db.execute("SELECT story_json FROM story_plans WHERE job_id = ?", (job_id,)).fetchone()
+        if story_row is None:
+            raise HTTPException(status_code=409, detail="Generate and validate the screenplay before generating audio")
+        if job["status"] == "audio_generating":
+            raise HTTPException(status_code=409, detail="Audio generation is already in progress")
+        if job["status"] == "audio_ready":
+            rows = db.execute("SELECT scene_number, file_name, content_type FROM audio_assets WHERE job_id = ? ORDER BY scene_number", (job_id,)).fetchall()
+            if rows:
+                return {"job_id": job_id, "status": "audio_ready", "reused": True, "assets": [dict(row) for row in rows]}
+        now = datetime.now(timezone.utc).isoformat()
+        claimed = db.execute(
+            """UPDATE production_jobs SET status = ?, error = NULL, updated_at = ?
+               WHERE id = ? AND status != 'audio_generating'""",
+            ("audio_generating", now, job_id),
+        )
+        if claimed.rowcount != 1:
+            raise HTTPException(status_code=409, detail="Audio generation is already in progress")
+
+    story = StoryPlan.model_validate(json.loads(story_row["story_json"]))
+    spoken_scenes = [scene for scene in story.scenes if scene.dialogue_or_voiceover.strip()]
+    if not spoken_scenes:
+        with connect() as db:
+            db.execute(
+                "UPDATE production_jobs SET status = ?, error = ?, updated_at = ? WHERE id = ?",
+                ("story_ready", "No narration or dialogue text was found in the screenplay", datetime.now(timezone.utc).isoformat(), job_id),
+            )
+        raise HTTPException(status_code=422, detail="The screenplay contains no narration or dialogue to voice")
+
+    AUDIO_OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
+    created_files: list[Path] = []
+    assets: list[dict] = []
+    try:
+        for scene in spoken_scenes:
+            audio_bytes = await generate_speech(scene.dialogue_or_voiceover)
+            file_name = f"{job_id}_scene_{scene.scene_number}_{uuid.uuid4().hex}.mp3"
+            output_path = AUDIO_OUTPUT_DIR / file_name
+            output_path.write_bytes(audio_bytes)
+            created_files.append(output_path)
+            assets.append({
+                "id": str(uuid.uuid4()),
+                "job_id": job_id,
+                "scene_number": scene.scene_number,
+                "file_name": file_name,
+                "content_type": "audio/mpeg",
+            })
+
+        now = datetime.now(timezone.utc).isoformat()
+        with connect() as db:
+            db.execute("DELETE FROM audio_assets WHERE job_id = ?", (job_id,))
+            db.executemany(
+                """INSERT INTO audio_assets (id, job_id, scene_number, file_name, content_type, created_at)
+                   VALUES (?, ?, ?, ?, ?, ?)""",
+                [(asset["id"], job_id, asset["scene_number"], asset["file_name"], asset["content_type"], now) for asset in assets],
+            )
+            db.execute("UPDATE production_jobs SET status = ?, error = NULL, updated_at = ? WHERE id = ?", ("audio_ready", now, job_id))
+        return {
+            "job_id": job_id,
+            "status": "audio_ready",
+            "reused": False,
+            "assets": [{key: value for key, value in asset.items() if key != "id"} for asset in assets],
+        }
+    except (AudioProviderRequestError, ValueError, OSError) as exc:
+        for path in created_files:
+            path.unlink(missing_ok=True)
+        now = datetime.now(timezone.utc).isoformat()
+        with connect() as db:
+            db.execute("UPDATE production_jobs SET status = ?, error = ?, updated_at = ? WHERE id = ?", ("failed", str(exc)[:500], now, job_id))
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
+
+
+@app.get("/api/jobs/{job_id}/audio")
+def get_generated_audio(job_id: str) -> dict:
+    with connect() as db:
+        job = db.execute("SELECT id FROM production_jobs WHERE id = ?", (job_id,)).fetchone()
+        if job is None:
+            raise HTTPException(status_code=404, detail="Production job not found")
+        rows = db.execute(
+            "SELECT scene_number, file_name, content_type, created_at FROM audio_assets WHERE job_id = ? ORDER BY scene_number",
+            (job_id,),
+        ).fetchall()
+    return {"job_id": job_id, "assets": [dict(row) for row in rows]}
