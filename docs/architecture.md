@@ -65,6 +65,7 @@ The user should only need to intervene when a provider fails, a cost threshold i
 - [x] Add a server-side OpenAI-compatible Chat Completions adapter configured only through environment variables.
 - [x] Validate generated screenplay JSON, exact scene count, and exact scene durations.
 - [x] Persist the validated story plan in SQLite and expose a read endpoint.
+- [x] Prevent duplicate simultaneous story-generation requests and reuse an already completed story instead of charging for a duplicate request.
 - [ ] Add provider-specific cost estimation, robust background execution, and user-facing production UI.
 
 ### Phase 3 — Audio engine
@@ -119,3 +120,12 @@ Endpoints:
 - Job status becomes `story_ready` only after validation and persistence.
   This status means the story plan is ready; it does not mean video production
   or rendering has started.
+
+
+## Story-generation request safety
+
+The story-generation endpoint claims a job through an atomic status update.
+Requests received while a job is already planning return HTTP 409, preventing
+parallel calls to the language-model provider. If a validated story already
+exists, the endpoint returns the saved story with `reused: true` instead of
+calling the provider again. Failed jobs remain eligible for an explicit retry.
