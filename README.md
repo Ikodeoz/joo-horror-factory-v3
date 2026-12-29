@@ -50,7 +50,7 @@ Run API tests:
 pytest -q
 ```
 
-GitHub Actions is configured to run backend tests on pushes and pull requests targeting `feat/auto-production-foundation`. A successful run has not yet been verified.
+GitHub Actions is configured to run backend tests on pushes and pull requests targeting `feat/auto-production-foundation`. The story/audio provider adapter and endpoint tests have passed in GitHub Actions; the Docker image itself has not yet been built or deployed.
 
 ## Security and privacy
 
@@ -73,3 +73,10 @@ Set these values privately on the backend host (never in the PWA or Git):
 - `AUDIO_OUTPUT_DIR` — server directory for generated MP3 assets.
 
 The audio endpoint reads the validated screenplay and generates an MP3 for each scene with non-empty dialogue/voice-over text. Assets are stored on the backend host and can be listed or downloaded through the API. This is not yet a final mixed soundtrack: ambience, music, sound effects, subtitles, and video assembly are separate future steps. Repeated requests reuse completed assets rather than generating them again.
+
+## Server deployment
+
+See [docs/server-deployment.md](docs/server-deployment.md) for the Docker image,
+persistent storage requirements, environment-variable setup, and pre-launch
+security checklist. The API must remain private until authentication and rate
+limiting are implemented.
