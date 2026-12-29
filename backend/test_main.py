@@ -145,3 +145,60 @@ def test_generate_story_rejects_invalid_provider_output(tmp_path, monkeypatch):
         response = client.post(f"/api/jobs/{job['id']}/generate-story")
         assert response.status_code == 502
         assert client.get(f"/api/jobs/{job['id']}").json()["status"] == "failed"
+
+
+import json
+import httpx
+import pytest
+import llm_provider
+
+
+@pytest.mark.asyncio
+async def test_llm_provider_sends_server_key_and_parses_json(monkeypatch):
+    monkeypatch.setenv("LLM_BASE_URL", "https://provider.example/v1")
+    monkeypatch.setenv("LLM_API_KEY", "server-only-test-key")
+    monkeypatch.setenv("LLM_MODEL", "test-model")
+    captured = {}
+
+    async def handler(request):
+        captured["url"] = str(request.url)
+        captured["authorization"] = request.headers.get("authorization")
+        captured["payload"] = json.loads(request.content)
+        return httpx.Response(200, json={
+            "choices": [{"message": {"content": json.dumps({"title": "Test story"})}}]
+        })
+
+    result = await llm_provider.generate_json(
+        "Write a test story", transport=httpx.MockTransport(handler)
+    )
+    assert result == {"title": "Test story"}
+    assert captured["url"] == "https://provider.example/v1/chat/completions"
+    assert captured["authorization"] == "Bearer server-only-test-key"
+    assert captured["payload"]["model"] == "test-model"
+    assert captured["payload"]["response_format"] == {"type": "json_object"}
+
+
+@pytest.mark.asyncio
+async def test_llm_provider_rejects_non_object_json(monkeypatch):
+    monkeypatch.setenv("LLM_BASE_URL", "https://provider.example/v1")
+    monkeypatch.setenv("LLM_API_KEY", "server-only-test-key")
+    monkeypatch.setenv("LLM_MODEL", "test-model")
+
+    async def handler(_request):
+        return httpx.Response(200, json={
+            "choices": [{"message": {"content": json.dumps(["not", "an", "object"])}}]
+        })
+
+    with pytest.raises(llm_provider.ProviderRequestError):
+        await llm_provider.generate_json(
+            "Write a test story", transport=httpx.MockTransport(handler)
+        )
+
+
+@pytest.mark.asyncio
+async def test_llm_provider_requires_all_configuration(monkeypatch):
+    monkeypatch.delenv("LLM_BASE_URL", raising=False)
+    monkeypatch.delenv("LLM_API_KEY", raising=False)
+    monkeypatch.delenv("LLM_MODEL", raising=False)
+    with pytest.raises(llm_provider.ProviderNotConfigured):
+        await llm_provider.generate_json("Write a test story")
