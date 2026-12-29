@@ -62,8 +62,10 @@ The user should only need to intervene when a provider fails, a cost threshold i
 ### Phase 2 — Story engine
 - [x] Define a provider-neutral structured screenplay JSON contract.
 - [x] Add a job-specific prompt endpoint with exact scene-duration allocation.
-- [ ] Connect a server-side language-model provider and validate returned JSON.
-- [ ] Persist screenplay, character bible, and continuity data.
+- [x] Add a server-side OpenAI-compatible Chat Completions adapter configured only through environment variables.
+- [x] Validate generated screenplay JSON, exact scene count, and exact scene durations.
+- [x] Persist the validated story plan in SQLite and expose a read endpoint.
+- [ ] Add provider-specific cost estimation, robust background execution, and user-facing production UI.
 
 ### Phase 3 — Audio engine
 - Integrate ElevenLabs through server-side credentials.
@@ -100,3 +102,20 @@ It prepares the AI request but does not call a model or create a screenplay.
 The response explicitly reports that a provider is required and not configured.
 Next: add a server-side provider adapter, validate returned JSON, and persist
 the generated story plan.
+
+
+## Language-model adapter (current implementation)
+
+Set `LLM_BASE_URL`, `LLM_API_KEY`, and `LLM_MODEL` on the backend host.
+The adapter calls an OpenAI-compatible `/chat/completions` endpoint, requests
+JSON output, validates the result against the screenplay schema, and persists
+only validated plans. API keys are never returned to clients or embedded in
+the PWA. If configuration is absent, generation returns HTTP 503 rather than
+fabricating a screenplay.
+
+Endpoints:
+- `POST /api/jobs/{job_id}/generate-story` — generate and validate the screenplay.
+- `GET /api/jobs/{job_id}/story` — retrieve the persisted screenplay.
+- Job status becomes `story_ready` only after validation and persistence.
+  This status means the story plan is ready; it does not mean video production
+  or rendering has started.
