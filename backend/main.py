@@ -16,6 +16,8 @@ from typing import Iterator, Literal
 from fastapi import FastAPI, HTTPException, Query
 from pydantic import BaseModel, Field
 
+from story_engine import build_story_prompt
+
 DATABASE_PATH = Path(os.getenv("DATABASE_PATH", "./data/joo_factory.sqlite3"))
 
 
@@ -150,3 +152,16 @@ def get_job(job_id: str) -> JobResponse:
     if row is None:
         raise HTTPException(status_code=404, detail="Production job not found")
     return row_to_job(row)
+
+
+
+@app.get("/api/jobs/{job_id}/story-prompt")
+def get_story_prompt(job_id: str) -> dict:
+    """Prepare a strict screenplay request; no model is called at this stage."""
+    with connect() as db:
+        row = db.execute(
+            "SELECT * FROM production_jobs WHERE id = ?", (job_id,)
+        ).fetchone()
+    if row is None:
+        raise HTTPException(status_code=404, detail="Production job not found")
+    return build_story_prompt(dict(row))
