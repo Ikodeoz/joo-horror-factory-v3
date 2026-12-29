@@ -69,8 +69,10 @@ The user should only need to intervene when a provider fails, a cost threshold i
 - [ ] Add provider-specific cost estimation, robust background execution, and user-facing production UI.
 
 ### Phase 3 — Audio engine
-- Integrate ElevenLabs through server-side credentials.
-- Generate and store narration/dialogue per scene.
+- [x] Integrate ElevenLabs Text-to-Speech through server-side credentials.
+- [x] Generate and store narration/dialogue MP3 assets per scene, with metadata and download endpoints.
+- [ ] Verify the integration with a real ElevenLabs account and selected Indonesian voice.
+- [ ] Add music, ambience, sound effects, and final audio mixing.
 
 ### Phase 4 — Visual engine
 - Benchmark candidate providers with the same 10–15 second test scene.
@@ -129,3 +131,25 @@ Requests received while a job is already planning return HTTP 409, preventing
 parallel calls to the language-model provider. If a validated story already
 exists, the endpoint returns the saved story with `reused: true` instead of
 calling the provider again. Failed jobs remain eligible for an explicit retry.
+
+## ElevenLabs audio adapter (implemented; real-account verification pending)
+
+The backend adapter calls the official ElevenLabs Text-to-Speech endpoint
+`POST /v1/text-to-speech/{voice_id}` with the `xi-api-key` header and stores
+returned MP3 bytes on the backend host. The default model is
+`eleven_multilingual_v2`; the output format defaults to `mp3_44100_128`.
+The model, voice ID, output format, and storage directory are configurable
+through server environment variables.
+
+Endpoints:
+- `POST /api/jobs/{job_id}/generate-audio` — generate per-scene MP3s for
+  screenplay scenes with non-empty dialogue/voice-over text.
+- `GET /api/jobs/{job_id}/audio` — list generated audio asset metadata.
+- `GET /api/jobs/{job_id}/audio/{scene_number}` — download one MP3.
+
+The endpoint requires a persisted validated story, guards against duplicate
+in-progress requests, and reuses saved audio when the job is already
+`audio_ready`. It does not generate music, ambience, or sound effects and
+does not assemble the final film. A successful mocked test does not establish
+that a real API key, voice, account quota, or Indonesian pronunciation has
+been verified.
