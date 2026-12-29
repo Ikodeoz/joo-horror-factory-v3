@@ -60,8 +60,10 @@ The user should only need to intervene when a provider fails, a cost threshold i
 - Keep the existing PWA functional if the backend is unavailable.
 
 ### Phase 2 — Story engine
-- Convert the existing prompt workshop into structured screenplay/scene JSON.
-- Persist character bible and continuity data.
+- [x] Define a provider-neutral structured screenplay JSON contract.
+- [x] Add a job-specific prompt endpoint with exact scene-duration allocation.
+- [ ] Connect a server-side language-model provider and validate returned JSON.
+- [ ] Persist screenplay, character bible, and continuity data.
 
 ### Phase 3 — Audio engine
 - Integrate ElevenLabs through server-side credentials.
@@ -88,3 +90,13 @@ Produce a 10–15 second vertical proof-of-concept for “Rumah yang Selalu Meng
 - final MP4 at 1080x1920 (or the closest provider-supported resolution).
 
 The proof-of-concept must be rendered and inspected before the pipeline is expanded to a full three-minute film.
+
+
+## Story engine contract (current implementation)
+
+`GET /api/jobs/{job_id}/story-prompt` returns a provider-neutral prompt,
+a structured JSON output contract, and exact scene-duration allocation.
+It prepares the AI request but does not call a model or create a screenplay.
+The response explicitly reports that a provider is required and not configured.
+Next: add a server-side provider adapter, validate returned JSON, and persist
+the generated story plan.
