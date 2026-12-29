@@ -107,7 +107,10 @@ def test_generate_and_persist_valid_story(tmp_path, monkeypatch):
     monkeypatch.setenv("LLM_API_KEY", "test-secret")
     monkeypatch.setenv("LLM_MODEL", "test-model")
 
+    calls = {"count": 0}
+
     async def fake_generate(_prompt):
+        calls["count"] += 1
         return valid_story()
 
     monkeypatch.setattr(main, "generate_json", fake_generate)
@@ -124,6 +127,38 @@ def test_generate_and_persist_valid_story(tmp_path, monkeypatch):
         saved = client.get(f"/api/jobs/{job['id']}/story")
         assert saved.status_code == 200
         assert len(saved.json()["story"]["scenes"]) == 12
+        repeated = client.post(f"/api/jobs/{job['id']}/generate-story")
+        assert repeated.status_code == 200
+        assert repeated.json()["reused"] is True
+        assert calls["count"] == 1
+
+
+def test_generate_story_rejects_request_while_planning(tmp_path, monkeypatch):
+    monkeypatch.setattr(main, "DATABASE_PATH", tmp_path / "test.sqlite3")
+    monkeypatch.setenv("LLM_BASE_URL", "https://llm.example/v1")
+    monkeypatch.setenv("LLM_API_KEY", "test-secret")
+    monkeypatch.setenv("LLM_MODEL", "test-model")
+    calls = {"count": 0}
+
+    async def fake_generate(_prompt):
+        calls["count"] += 1
+        return valid_story()
+
+    monkeypatch.setattr(main, "generate_json", fake_generate)
+    with TestClient(main.app) as client:
+        job = client.post("/api/jobs", json={
+            "title": "Rumah yang Selalu Mengetuk",
+            "idea": "Seorang pemuda mendengar ketukan misterius setiap pukul tiga pagi.",
+            "target_duration_seconds": 180,
+        }).json()
+        with main.connect() as db:
+            db.execute(
+                "UPDATE production_jobs SET status = 'planning' WHERE id = ?",
+                (job["id"],),
+            )
+        response = client.post(f"/api/jobs/{job['id']}/generate-story")
+        assert response.status_code == 409
+        assert calls["count"] == 0
 
 
 def test_generate_story_rejects_invalid_provider_output(tmp_path, monkeypatch):
