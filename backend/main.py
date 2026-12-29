@@ -183,9 +183,39 @@ async def generate_story(job_id: str) -> dict:
     if not provider_configured():
         raise HTTPException(status_code=503, detail="Language-model provider is not configured on the server")
 
-    now = datetime.now(timezone.utc).isoformat()
+    # Claim the job atomically so simultaneous requests cannot trigger duplicate
+    # provider calls (and potentially duplicate charges).
     with connect() as db:
-        db.execute("UPDATE production_jobs SET status = ?, error = NULL, updated_at = ? WHERE id = ?", ("planning", now, job_id))
+        current = db.execute(
+            "SELECT status FROM production_jobs WHERE id = ?", (job_id,)
+        ).fetchone()
+        if current is None:
+            raise HTTPException(status_code=404, detail="Production job not found")
+        if current["status"] == "planning":
+            raise HTTPException(status_code=409, detail="Story generation is already in progress")
+        if current["status"] == "story_ready":
+            saved = db.execute(
+                "SELECT story_json FROM story_plans WHERE job_id = ?", (job_id,)
+            ).fetchone()
+            if saved is not None:
+                return {
+                    "job_id": job_id,
+                    "status": "story_ready",
+                    "story": json.loads(saved["story_json"]),
+                    "reused": True,
+                }
+        now = datetime.now(timezone.utc).isoformat()
+        claimed = db.execute(
+            """UPDATE production_jobs
+               SET status = ?, error = NULL, updated_at = ?
+               WHERE id = ? AND status NOT IN ('planning', 'story_ready')""",
+            ("planning", now, job_id),
+        )
+        if claimed.rowcount != 1:
+            raise HTTPException(
+                status_code=409,
+                detail="Story generation is already in progress or already completed",
+            )
     try:
         bundle = build_story_prompt(dict(row))
         raw = await generate_json(bundle["prompt"])
