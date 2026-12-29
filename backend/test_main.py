@@ -52,3 +52,96 @@ def test_validation_and_missing_job(tmp_path, monkeypatch):
         assert client.post("/api/jobs", json={"title": "x", "idea": "short"}).status_code == 422
         assert client.get("/api/jobs/not-a-real-id").status_code == 404
         assert client.get("/api/jobs/not-a-real-id/story-prompt").status_code == 404
+
+
+def valid_story():
+    return {
+        "title": "Rumah yang Selalu Mengetuk",
+        "logline": "Ketukan misterius menguji kewarasan seorang pemuda.",
+        "synopsis": "Seorang pemuda tinggal sendirian di rumah tua.",
+        "tone": ["mencekam"],
+        "character_bible": [{"name": "Arka"}],
+        "environment_bible": [{"name": "Rumah tua"}],
+        "scenes": [{
+            "scene_number": i,
+            "duration_seconds": 15,
+            "location": "Kamar tidur",
+            "time_of_day": "03:00",
+            "dramatic_purpose": "Membangun ketegangan",
+            "visual_action": "Arka menoleh ke pintu.",
+            "dialogue_or_voiceover": "Siapa di sana?",
+            "shot_list": [{
+                "shot_number": 1, "framing": "medium shot",
+                "camera_movement": "slow push-in", "subject_action": "Arka menoleh",
+                "lighting_and_mood": "low-key horror"
+            }],
+            "image_prompt_en": "Stylized 3D cinematic horror bedroom",
+            "image_to_video_prompt_en": "Arka turns toward the door, camera slowly pushes in",
+            "sound_design": ["soft knocking"],
+            "transition": "cut"
+        } for i in range(1, 13)],
+        "ending": "Ketukan terdengar dari dalam lemari.",
+        "continuity_checklist": ["Arka memakai kaus gelap."]
+    }
+
+
+def test_generate_story_requires_provider(tmp_path, monkeypatch):
+    monkeypatch.setattr(main, "DATABASE_PATH", tmp_path / "test.sqlite3")
+    monkeypatch.delenv("LLM_BASE_URL", raising=False)
+    monkeypatch.delenv("LLM_API_KEY", raising=False)
+    monkeypatch.delenv("LLM_MODEL", raising=False)
+    with TestClient(main.app) as client:
+        job = client.post("/api/jobs", json={
+            "title": "Rumah yang Selalu Mengetuk",
+            "idea": "Seorang pemuda mendengar ketukan misterius setiap pukul tiga pagi.",
+            "target_duration_seconds": 180,
+        }).json()
+        response = client.post(f"/api/jobs/{job['id']}/generate-story")
+        assert response.status_code == 503
+        assert client.get(f"/api/jobs/{job['id']}/story").status_code == 404
+
+
+def test_generate_and_persist_valid_story(tmp_path, monkeypatch):
+    monkeypatch.setattr(main, "DATABASE_PATH", tmp_path / "test.sqlite3")
+    monkeypatch.setenv("LLM_BASE_URL", "https://llm.example/v1")
+    monkeypatch.setenv("LLM_API_KEY", "test-secret")
+    monkeypatch.setenv("LLM_MODEL", "test-model")
+
+    async def fake_generate(_prompt):
+        return valid_story()
+
+    monkeypatch.setattr(main, "generate_json", fake_generate)
+    with TestClient(main.app) as client:
+        job = client.post("/api/jobs", json={
+            "title": "Rumah yang Selalu Mengetuk",
+            "idea": "Seorang pemuda mendengar ketukan misterius setiap pukul tiga pagi.",
+            "target_duration_seconds": 180,
+        }).json()
+        response = client.post(f"/api/jobs/{job['id']}/generate-story")
+        assert response.status_code == 200
+        assert response.json()["status"] == "story_ready"
+        assert client.get(f"/api/jobs/{job['id']}").json()["status"] == "story_ready"
+        saved = client.get(f"/api/jobs/{job['id']}/story")
+        assert saved.status_code == 200
+        assert len(saved.json()["story"]["scenes"]) == 12
+
+
+def test_generate_story_rejects_invalid_provider_output(tmp_path, monkeypatch):
+    monkeypatch.setattr(main, "DATABASE_PATH", tmp_path / "test.sqlite3")
+    monkeypatch.setenv("LLM_BASE_URL", "https://llm.example/v1")
+    monkeypatch.setenv("LLM_API_KEY", "test-secret")
+    monkeypatch.setenv("LLM_MODEL", "test-model")
+
+    async def fake_generate(_prompt):
+        return {"title": "Incomplete"}
+
+    monkeypatch.setattr(main, "generate_json", fake_generate)
+    with TestClient(main.app) as client:
+        job = client.post("/api/jobs", json={
+            "title": "Rumah yang Selalu Mengetuk",
+            "idea": "Seorang pemuda mendengar ketukan misterius setiap pukul tiga pagi.",
+            "target_duration_seconds": 180,
+        }).json()
+        response = client.post(f"/api/jobs/{job['id']}/generate-story")
+        assert response.status_code == 502
+        assert client.get(f"/api/jobs/{job['id']}").json()["status"] == "failed"
