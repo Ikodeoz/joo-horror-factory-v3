@@ -1,34 +1,37 @@
-"""Minimal API foundation for JOO HORROR FACTORY V3.
+"""API foundation for JOO HORROR FACTORY V3.
 
-This phase provides persistent production-job records only. Provider calls and
-background workers are intentionally added in later phases.
+This phase persists production jobs. Provider execution and workers are added
+only after the API contract is tested.
 """
 from __future__ import annotations
 
 import os
 import sqlite3
 import uuid
+from contextlib import asynccontextmanager, contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Literal
+from typing import Iterator, Literal
 
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Query
 from pydantic import BaseModel, Field
 
 DATABASE_PATH = Path(os.getenv("DATABASE_PATH", "./data/joo_factory.sqlite3"))
-DATABASE_PATH.parent.mkdir(parents=True, exist_ok=True)
-
-app = FastAPI(
-    title="JOO HORROR FACTORY API",
-    version="0.1.0",
-    description="Backend foundation for automated horror-film production.",
-)
 
 
-def connect() -> sqlite3.Connection:
+@contextmanager
+def connect() -> Iterator[sqlite3.Connection]:
+    DATABASE_PATH.parent.mkdir(parents=True, exist_ok=True)
     db = sqlite3.connect(DATABASE_PATH)
     db.row_factory = sqlite3.Row
-    return db
+    try:
+        yield db
+        db.commit()
+    except Exception:
+        db.rollback()
+        raise
+    finally:
+        db.close()
 
 
 def initialize_database() -> None:
@@ -50,11 +53,24 @@ def initialize_database() -> None:
             )
             """
         )
+        db.execute(
+            "CREATE INDEX IF NOT EXISTS idx_jobs_created_at "
+            "ON production_jobs(created_at DESC)"
+        )
 
 
-@app.on_event("startup")
-def on_startup() -> None:
+@asynccontextmanager
+async def lifespan(_: FastAPI):
     initialize_database()
+    yield
+
+
+app = FastAPI(
+    title="JOO HORROR FACTORY API",
+    version="0.2.0",
+    description="Backend foundation for automated horror-film production.",
+    lifespan=lifespan,
+)
 
 
 class JobCreate(BaseModel):
@@ -80,6 +96,10 @@ class JobResponse(BaseModel):
     error: str | None = None
 
 
+def row_to_job(row: sqlite3.Row) -> JobResponse:
+    return JobResponse(**dict(row))
+
+
 @app.get("/health")
 def health() -> dict[str, str]:
     return {"status": "ok", "service": "joo-horror-factory-api"}
@@ -98,22 +118,27 @@ def create_job(payload: JobCreate) -> JobResponse:
             ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """,
             (
-                job_id,
-                payload.title,
-                payload.idea,
-                "queued",
-                payload.visual_style,
-                payload.aspect_ratio,
-                payload.target_duration_seconds,
-                payload.budget_limit_usd,
-                now,
-                now,
+                job_id, payload.title, payload.idea, "queued",
+                payload.visual_style, payload.aspect_ratio,
+                payload.target_duration_seconds, payload.budget_limit_usd,
+                now, now,
             ),
         )
         row = db.execute(
             "SELECT * FROM production_jobs WHERE id = ?", (job_id,)
         ).fetchone()
-    return JobResponse(**dict(row))
+    assert row is not None
+    return row_to_job(row)
+
+
+@app.get("/api/jobs", response_model=list[JobResponse])
+def list_jobs(limit: int = Query(default=20, ge=1, le=100)) -> list[JobResponse]:
+    with connect() as db:
+        rows = db.execute(
+            "SELECT * FROM production_jobs ORDER BY created_at DESC LIMIT ?",
+            (limit,),
+        ).fetchall()
+    return [row_to_job(row) for row in rows]
 
 
 @app.get("/api/jobs/{job_id}", response_model=JobResponse)
@@ -124,4 +149,4 @@ def get_job(job_id: str) -> JobResponse:
         ).fetchone()
     if row is None:
         raise HTTPException(status_code=404, detail="Production job not found")
-    return JobResponse(**dict(row))
+    return row_to_job(row)
