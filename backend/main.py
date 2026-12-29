@@ -5,6 +5,7 @@ only after the API contract is tested.
 """
 from __future__ import annotations
 
+import json
 import os
 import sqlite3
 import uuid
@@ -17,6 +18,8 @@ from fastapi import FastAPI, HTTPException, Query
 from pydantic import BaseModel, Field
 
 from story_engine import build_story_prompt
+from llm_provider import ProviderRequestError, generate_json, provider_configured
+from story_schema import StoryPlan
 
 DATABASE_PATH = Path(os.getenv("DATABASE_PATH", "./data/joo_factory.sqlite3"))
 
@@ -59,6 +62,7 @@ def initialize_database() -> None:
             "CREATE INDEX IF NOT EXISTS idx_jobs_created_at "
             "ON production_jobs(created_at DESC)"
         )
+        db.execute("""CREATE TABLE IF NOT EXISTS story_plans (job_id TEXT PRIMARY KEY, story_json TEXT NOT NULL, created_at TEXT NOT NULL, FOREIGN KEY(job_id) REFERENCES production_jobs(id))""")
 
 
 @asynccontextmanager
@@ -164,4 +168,53 @@ def get_story_prompt(job_id: str) -> dict:
         ).fetchone()
     if row is None:
         raise HTTPException(status_code=404, detail="Production job not found")
-    return build_story_prompt(dict(row))
+    result = build_story_prompt(dict(row))
+    result["provider_configured"] = provider_configured()
+    return result
+
+
+@app.post("/api/jobs/{job_id}/generate-story")
+async def generate_story(job_id: str) -> dict:
+    """Generate, validate, and persist a screenplay using the configured LLM."""
+    with connect() as db:
+        row = db.execute("SELECT * FROM production_jobs WHERE id = ?", (job_id,)).fetchone()
+    if row is None:
+        raise HTTPException(status_code=404, detail="Production job not found")
+    if not provider_configured():
+        raise HTTPException(status_code=503, detail="Language-model provider is not configured on the server")
+
+    now = datetime.now(timezone.utc).isoformat()
+    with connect() as db:
+        db.execute("UPDATE production_jobs SET status = ?, error = NULL, updated_at = ? WHERE id = ?", ("planning", now, job_id))
+    try:
+        bundle = build_story_prompt(dict(row))
+        raw = await generate_json(bundle["prompt"])
+        story = StoryPlan.model_validate(raw)
+        if len(story.scenes) != bundle["scene_count"]:
+            raise ValueError("Generated scene count does not match the requested contract")
+        if [scene.duration_seconds for scene in story.scenes] != bundle["scene_durations_seconds"]:
+            raise ValueError("Generated scene durations do not match the requested allocation")
+        now = datetime.now(timezone.utc).isoformat()
+        with connect() as db:
+            db.execute("""INSERT INTO story_plans (job_id, story_json, created_at) VALUES (?, ?, ?)
+                ON CONFLICT(job_id) DO UPDATE SET story_json=excluded.story_json, created_at=excluded.created_at""",
+                (job_id, story.model_dump_json(), now))
+            db.execute("UPDATE production_jobs SET status = ?, error = NULL, updated_at = ? WHERE id = ?", ("story_ready", now, job_id))
+        return {"job_id": job_id, "status": "story_ready", "story": story.model_dump()}
+    except (ProviderRequestError, ValueError) as exc:
+        now = datetime.now(timezone.utc).isoformat()
+        with connect() as db:
+            db.execute("UPDATE production_jobs SET status = ?, error = ?, updated_at = ? WHERE id = ?", ("failed", str(exc)[:500], now, job_id))
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
+
+
+@app.get("/api/jobs/{job_id}/story")
+def get_generated_story(job_id: str) -> dict:
+    with connect() as db:
+        job = db.execute("SELECT id FROM production_jobs WHERE id = ?", (job_id,)).fetchone()
+        if job is None:
+            raise HTTPException(status_code=404, detail="Production job not found")
+        row = db.execute("SELECT story_json, created_at FROM story_plans WHERE job_id = ?", (job_id,)).fetchone()
+    if row is None:
+        raise HTTPException(status_code=404, detail="Generated story not found")
+    return {"job_id": job_id, "created_at": row["created_at"], "story": json.loads(row["story_json"])}
