@@ -18,8 +18,11 @@ The FastAPI backend is in `backend/`:
 - `GET /api/jobs/{job_id}/story-prompt` — inspect the provider-neutral screenplay prompt.
 - `POST /api/jobs/{job_id}/generate-story` — call the configured server-side LLM, validate its JSON, and persist the story plan.
 - `GET /api/jobs/{job_id}/story` — retrieve a validated, persisted story plan.
+- `POST /api/jobs/{job_id}/generate-audio` — generate one ElevenLabs narration MP3 per scene with dialogue/voice-over.
+- `GET /api/jobs/{job_id}/audio` — list generated scene-audio assets.
+- `GET /api/jobs/{job_id}/audio/{scene_number}` — download one generated MP3.
 
-A job is marked `story_ready` only after the screenplay passes schema, scene-count, and exact-duration validation. This does not mean video production has started. Video generation, voice generation, assembly, background workers, cloud deployment, and PWA integration are not implemented yet.
+A job is marked `story_ready` only after the screenplay passes schema, scene-count, and exact-duration validation. This does not mean video production has started. Video generation, final audio/video assembly, background workers, cloud deployment, and PWA integration are not implemented yet. ElevenLabs per-scene speech generation is implemented behind server-side configuration, but has not been tested with a real account/key.
 
 ## Configure a language-model provider
 
@@ -59,3 +62,14 @@ GitHub Actions is configured to run backend tests on pushes and pull requests ta
 ## Development branches
 
 The current static PWA baseline is on `build/mvp-studio`. Automated-production foundation work is isolated on `feat/auto-production-foundation`; do not merge it into `main` until backend tests and end-to-end workflow are verified.
+
+## Configure ElevenLabs audio
+
+Set these values privately on the backend host (never in the PWA or Git):
+- `ELEVENLABS_API_KEY` — API key with text-to-speech access.
+- `ELEVENLABS_VOICE_ID` — selected voice ID.
+- `ELEVENLABS_MODEL_ID` — defaults to `eleven_multilingual_v2`.
+- `ELEVENLABS_OUTPUT_FORMAT` — defaults to `mp3_44100_128`.
+- `AUDIO_OUTPUT_DIR` — server directory for generated MP3 assets.
+
+The audio endpoint reads the validated screenplay and generates an MP3 for each scene with non-empty dialogue/voice-over text. Assets are stored on the backend host and can be listed or downloaded through the API. This is not yet a final mixed soundtrack: ambience, music, sound effects, subtitles, and video assembly are separate future steps. Repeated requests reuse completed assets rather than generating them again.
