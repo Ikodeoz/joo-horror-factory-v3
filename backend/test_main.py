@@ -276,6 +276,9 @@ def test_generate_audio_for_each_scene_and_reuse_saved_assets(tmp_path, monkeypa
         assert len(result["assets"]) == 12
         assert calls["count"] == 12
         assert all((tmp_path / "audio" / asset["file_name"]).read_bytes() == b"fake-mp3" for asset in result["assets"])
+        audio_file = client.get(f"/api/jobs/{job['id']}/audio/1")
+        assert audio_file.status_code == 200
+        assert audio_file.content == b"fake-mp3"
         repeated = client.post(f"/api/jobs/{job['id']}/generate-audio")
         assert repeated.status_code == 200
         assert repeated.json()["reused"] is True
