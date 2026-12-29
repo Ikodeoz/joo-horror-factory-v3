@@ -15,6 +15,7 @@ from pathlib import Path
 from typing import Iterator, Literal
 
 from fastapi import FastAPI, HTTPException, Query
+from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
 
 from story_engine import build_story_prompt
@@ -343,3 +344,29 @@ def get_generated_audio(job_id: str) -> dict:
             (job_id,),
         ).fetchall()
     return {"job_id": job_id, "assets": [dict(row) for row in rows]}
+
+
+
+@app.get("/api/jobs/{job_id}/audio/{scene_number}")
+def download_scene_audio(job_id: str, scene_number: int):
+    with connect() as db:
+        job = db.execute(
+            "SELECT id FROM production_jobs WHERE id = ?", (job_id,)
+        ).fetchone()
+        if job is None:
+            raise HTTPException(status_code=404, detail="Production job not found")
+        asset = db.execute(
+            "SELECT file_name, content_type FROM audio_assets "
+            "WHERE job_id = ? AND scene_number = ?",
+            (job_id, scene_number),
+        ).fetchone()
+    if asset is None:
+        raise HTTPException(status_code=404, detail="Audio asset not found")
+    file_path = (AUDIO_OUTPUT_DIR / asset["file_name"]).resolve()
+    if file_path.parent != AUDIO_OUTPUT_DIR.resolve() or not file_path.is_file():
+        raise HTTPException(status_code=404, detail="Audio file not found")
+    return FileResponse(
+        file_path,
+        media_type=asset["content_type"],
+        filename=asset["file_name"],
+    )
