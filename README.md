@@ -4,22 +4,31 @@ Mobile-first AI horror-film production studio. The current PWA MVP remains usabl
 
 ## Current PWA MVP
 
-- Project setup: title, premise, target duration, format, visual style, language, setting, and horror type.
-- Prompt workshop: story/script, shot list, image prompts, video prompts, and sound design.
-- Local project persistence in the browser.
-- Production notes and checklist.
-- Export project data as JSON.
+- Project setup and manual prompt workshop.
+- Browser-local project persistence and JSON export.
 - Offline shell caching through a service worker.
 
-## Backend foundation
+## Backend API
 
-The FastAPI backend is in `backend/`. It currently provides:
+The FastAPI backend is in `backend/`:
 - `GET /health` — service health check.
 - `POST /api/jobs` — validate and persist a production job as `queued`.
 - `GET /api/jobs/{job_id}` — retrieve one job.
 - `GET /api/jobs?limit=20` — list recent jobs.
+- `GET /api/jobs/{job_id}/story-prompt` — inspect the provider-neutral screenplay prompt.
+- `POST /api/jobs/{job_id}/generate-story` — call the configured server-side LLM, validate its JSON, and persist the story plan.
+- `GET /api/jobs/{job_id}/story` — retrieve a validated, persisted story plan.
 
-The backend does **not** yet generate scripts, call AI providers, render video, or run a background worker. A `queued` response means only that the job record was saved; it does not mean production has started or completed.
+A job is marked `story_ready` only after the screenplay passes schema, scene-count, and exact-duration validation. This does not mean video production has started. Video generation, voice generation, assembly, background workers, cloud deployment, and PWA integration are not implemented yet.
+
+## Configure a language-model provider
+
+Copy `backend/.env.example` to a private `.env` on the backend host and set:
+- `LLM_BASE_URL` — base URL for an OpenAI-compatible Chat Completions API.
+- `LLM_API_KEY` — provider API key.
+- `LLM_MODEL` — model identifier.
+
+Never commit real credentials or place them in frontend code. Without all three settings, story generation returns HTTP 503 instead of fabricating an output.
 
 ## Local backend development
 
@@ -38,15 +47,15 @@ Run API tests:
 pytest -q
 ```
 
-GitHub Actions is configured to run the backend tests on pushes and pull requests targeting `feat/auto-production-foundation`.
+GitHub Actions is configured to run backend tests on pushes and pull requests targeting `feat/auto-production-foundation`. A successful run has not yet been verified.
 
 ## Security and privacy
 
-- Never commit real API keys or the server's `.env` file.
-- Provider credentials must remain server-side.
+- Provider credentials remain server-side.
 - The current PWA stores project data in browser local storage.
-- The backend currently stores job metadata in SQLite. It is not yet a deployed cloud service.
+- The backend stores job metadata and validated story plans in SQLite.
+- This backend is not yet deployed as a cloud service.
 
-## Development
+## Development branches
 
-The current static PWA baseline is on `build/mvp-studio`. Automated-production foundation work is isolated on `feat/auto-production-foundation`; do not merge it into `main` until the backend is tested and the end-to-end workflow is verified.
+The current static PWA baseline is on `build/mvp-studio`. Automated-production foundation work is isolated on `feat/auto-production-foundation`; do not merge it into `main` until backend tests and end-to-end workflow are verified.
